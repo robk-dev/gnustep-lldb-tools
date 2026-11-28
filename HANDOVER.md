@@ -91,8 +91,20 @@ says so (`drafts/rfc-followup-ci.md`). None of these have been sent yet.
 
 ### Machine
 
-WSL2 Ubuntu (20 cores, ~20 GB) on a Windows 11 host (24 cores, 31 GB). Windows is reachable from
-WSL through interop (`cmd.exe`, `git.exe`); see §5.2.
+WSL2 **Ubuntu 26.04** (16 cores, about 16.6 GB) on a Windows 11 host (24
+cores, 31 GB). It was restored onto 26.04 in November 2026 after the `.vhdx`
+was corrupted. The repos, drafts and memory survived; `/usr/local` (the old
+GNUstep install) and some apt packages didn't. Windows is reachable from WSL
+through interop (`cmd.exe`, `git.exe`); see §5.2.
+
+- **The VM is shared with other long-running workloads** that must not be
+  starved or OOM-killed. Build with `nice -n 10 ninja -j4 -l 12`, as was
+  asked on 2026-11-28. Never run `wsl --shutdown`, or anything else that restarts the
+  VM, without Rob's OK. Memory is also tight: `/tmp` is a RAM-backed tmpfs
+  holding several GB.
+- **Python:** Linuxbrew's Python 3.15 comes before `/usr/bin/python3` (3.14)
+  on PATH. The build and lit use `/usr/bin/python3`, so run helper scripts
+  with it as well. darker 1.7.2 and black 23.12.1 are in `~/.venvs/llvm-fmt`.
 
 - **Interop can break mid-session**: every `.exe` then fails with
   `UtilAcceptVsock: accept4 failed 110`. Only `wsl --shutdown` from Windows
@@ -109,35 +121,55 @@ WSL through interop (`cmd.exe`, `git.exe`); see §5.2.
 
 **Branches**
 
-- **`gnustep/pr-series`** = `8940e879a657`, the series: 27 commits on
-  `upstream/main` merge-base `dc057e33a1be`. Pushed to the fork, along with
-  the `upstream-pr/*` branches. Every Codex round-1 and round-2 fix is in.
-- `upstream-pr/NN-<slug>`: one local branch per commit, so PR *N* is the
-  prefix ending at commit *N*.
+- **`gnustep/pr-series-r8`**: the current series, 29 commits on upstream
+  `2e6a92abfd76` (2026-11-28). It's local only, and is checked out in the
+  worktree `~/code/llvm-rebase`. Changes from r7:
+  - rebased;
+  - adapted to the Clike work and the StringRef API changes;
+  - PRs 15 and 19 each split in two;
+  - the CI changes;
+  - a regression test added to PR 2.
+
+  The scripts are in `gnustep-build/rebase-r8/`.
+- `gnustep/pr-series` = `8940e879a657`: r7, the 27 commits on `dc057e33a1be`
+  that are on the fork. Superseded by r8.
+- `upstream-pr/NN-<slug>`: one local branch per commit of r8, recreated by
+  `gnustep-build/rebase-r8/mkbranches.sh`. PRs 2–4 are single commits on
+  main; for every other *N*, the branch is the prefix ending at commit *N*.
+  The fork still has r7's 27 branches.
+- `~/code/llvm-r7-ro`: a read-only worktree at r7, used by the audits.
 - `gnustep/integration`: the old 51-commit August history, also on the fork.
   It is superseded; don't build on it.
 
 **Backup tags**, one per rewrite: `backup/pr-series-r3-final-20261017`,
 `-r4-final-20261017`, `-r5-20261103`, `-r6-20261103` (before Codex round 2),
-`-r7-20261103` (= current).
+`-r7-20261103`, `-r7-pre-rebase-20261128`, and the r8 steps
+(`-r8-textual-`, `-r8-adapted-`, `-r8-formatted-`, `-r8-split-20261128`).
 `windows/round4` = `aa155a32fccc`, on the fork.
 
 **Builds**
 
-- `build-stage1/`: Release clang and lld, used as the host compiler.
-- `build/`: the stage-2 LLDB build:
-  - RelWithDebInfo, assertions on, `BUILD_SHARED_LIBS=ON`, ccache;
+- `build/`: the LLDB build, recreated on 2026-11-28 and compiled with the
+  system clang 21 (no stage 1 any more):
+  - RelWithDebInfo, assertions on, `BUILD_SHARED_LIBS=ON`;
+  - `LLVM_CCACHE_BUILD`, `LLVM_OPTIMIZED_TABLEGEN`, `LLVM_USE_SPLIT_DWARF`,
+    `LLVM_PARALLEL_LINK_JOBS=3`;
   - `LLVM_ENABLE_WERROR=OFF`, which is why the sweep in §5.1 exists;
-  - GNUstep test options: `LLDB_TEST_OBJC_GNUSTEP=On`,
-    `LLDB_TEST_OBJC_GNUSTEP_DIR=/usr/local`,
-    `LLDB_TEST_OBJC_GNUSTEP_BASE_DIR=/usr/local`.
+  - GNUstep test options: `LLDB_TEST_OBJC_GNUSTEP=On`, with
+    `LLDB_TEST_OBJC_GNUSTEP_DIR` and `_BASE_DIR` set to `$HOME/opt/gnustep`.
+
+  The full configure line is in ACTIONS.md's history and in Claude's memory
+  (`wsl-machine-setup.md`).
+- `build-old-20261123/` and `build-stage1/` are the pre-restore builds, kept
+  only until Rob approves the cleanup.
 
 **GNUstep on Linux**
 
 - Sources in `~/gnustep-src/`: libobjc2 v2.3 `e877e782`, tools-make
   `make-2_9_3`, libs-base `base-1_31_1`.
-- Installed into `/usr/local`.
-- The CI script (§6) builds the same stack into any prefix.
+- Installed into **`~/opt/gnustep`**, built with the CI script:
+  `lldb/utils/ci/build-gnustep.sh ~/opt/gnustep ~/gnustep-src/ci-work`.
+  No sudo is needed.
 
 ### `~/code/gnustep-lldb-tools` (WSL)
 
@@ -146,6 +178,7 @@ There is also an older clone at `C:\code\gnustep-lldb-tools`.
 | Path | What it is |
 |---|---|
 | `HANDOVER.md` | this file |
+| `ACTIONS.md` | **Rob's to-do list**, with current status |
 | `UPSTREAM_PLAN.md` | the PR plan and the reasons for declined review suggestions |
 | `gnustep-build/verify_commits.sh` | **per-commit build and test on Linux** (§5.1) |
 | `gnustep-build/werror_sweep.sh` | syntax-only `-Werror` over the files the series touches |
@@ -490,6 +523,19 @@ starting point.
     argument-block ownership went into PR 9 rather than PR 7, because PR 9 is
     where its teardown is hardened.
 
+- **Round 3, security and memory safety (2026-11-28).**
+  - **Claude:** a workflow of 5 lanes (parser, class metadata and DeclVendor,
+    inferior calls, lifecycle and concurrency, formatters), each with a
+    reviewer and then an adversarial verifier, run on r7. It found 3
+    blockers, 12 should-fix, 10 nits and 3 plausible issues, and refuted 2.
+    All are fixed in their owning commits in r8.
+  - Report: `drafts/security-audit-r3-report.md`. Disposition:
+    `-response.md`. Raw output: `-raw.json`.
+  - It also found **three bugs in code already upstream** (Apple's exception
+    recognizer, StringPrinter's 32-bit sizes, class-table dump), listed in
+    ACTIONS.md §5b as candidate small PRs.
+  - **Codex round 3** was blocked by OpenAI's content filter, both times.
+
 **Declined suggestions** (reasons in `UPSTREAM_PLAN.md`):
 
 - Pre-filtering modules before runtime detection: JITLoaderGDB already does a
@@ -533,6 +579,10 @@ starting point.
 ---
 
 ## 10. Next steps, in order
+
+**Superseded:** Rob's current to-do list is `ACTIONS.md`. What follows is the
+3 November state, kept for reference.
+
 
 1. Optionally, a Codex round 3 on the round-2 fixes (same prompt; point it at
    `drafts/codex-audit-r2-response.md`).

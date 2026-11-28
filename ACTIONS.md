@@ -1,0 +1,201 @@
+# Actions for Rob
+
+This is your to-do list for getting the GNUstep LLDB series upstream, kept up
+to date by Claude. Background and the reasons behind each step are in
+`HANDOVER.md`. The full plan, agreed on 2026-11-28, lives in Claude's plan
+file and is summarised here.
+
+Everything upstream goes out **by your hand and in your own words**: PRs,
+comments, Discourse posts and DMs. The drafts are only starting points.
+
+Last updated: 2026-11-28.
+
+---
+
+## 1. Do now
+
+- [x] `sudo apt install ccache libicu-dev libgnutls28-dev libxslt1-dev libcurl4-gnutls-dev python3-pexpect python3-psutil` (done 2026-11-28).
+- [ ] **Check that GitHub's "Keep my email addresses private" is still
+      off**: <https://github.com/settings/emails>. Otherwise, the squash-merge
+      dialog substitutes a noreply address (#216710 hit this). See
+      `drafts/github-email-setting.md`.
+- [ ] **Post the #216711 merge ping.** The PR has been approved by Michael137
+      since 2026-08-17, and premerge is green. You don't have commit access,
+      so someone has to press merge. Draft: `drafts/pr-216711-ping.md`.
+- [ ] **DM David Chisnall.** The draft `drafts/dm-davidchisnall.md` was
+      refreshed on 2026-11-28 and is ready for your rewrite. Then wait up to
+      about 7 days for his answer before the RFC follow-up.
+- [ ] **Free RAM in WSL.** `/tmp` is a RAM-backed tmpfs, and another
+      project's temporary directories hold about 5 GB of it. Together with
+      that project's processes, this pushed the LLVM build into heavy
+      swapping on 2026-11-28. Claude hasn't touched them. Either clear them
+      out or raise `memory=` in `.wslconfig` (currently about 16.6 GB).
+- [ ] **Codex round 3 is blocked by OpenAI's content filter.** It flagged
+      the security-audit brief twice ("possible cybersecurity risk"), once
+      even after it was re-worded as a robustness review. Options:
+      (a) apply for OpenAI's access programme for security work, as the
+      error suggests;
+      (b) recommended: run Codex with the round-2 style correctness prompt
+      (that one passed) on the r8 changes, i.e. the Clike adaptation and the
+      splits, and leave the robustness side to the Claude workflow and the
+      dynamic tests;
+      (c) skip Codex this round.
+- [ ] **Approve the cleanup list** (section 6) once Claude has filled in the
+      sizes.
+
+## 2. Decisions so far
+
+| Date | Decision |
+|---|---|
+| 2026-11-28 | **Audit depth: full.** A multi-agent Claude audit (5 lanes, each adversarially verified), a Codex round 3 with a security brief, and dynamic testing (ASan/UBSan, libFuzzer, a hostile inferior, mutated core files). |
+| 2026-11-28 | **Commitment in the RFC follow-up:** you own the GNUstep CI (watch, triage, fix or revert) and review GNUstep-plugin changes. You propose adding yourself to `lldb/Maintainers.md` after the first few PRs land. |
+| 2026-11-28 | **Split PRs 15 and 19**, so the series becomes 29 PRs. Done in `gnustep/pr-series-r8`: 15 is now 15 (strings, +765) and 16 (numbers, dates and data, +516); 19 is now 20 (runtime ivars, +709) and 21 (the formatter fallback, +312). |
+| 2026-11-28 | **Comms order:** DM David first. Post the RFC follow-up after his answer, or after about a week. |
+| 2026-11-28 | **CI shape:** keep the 64-minute cold run. It's in line with sycl-tests (66 min median) and mlir-spirv-tests (64), on the same free runners, and boomanaiden154 approved sycl at "~1 hour" (#184174). Changes to PR 4:<br>• build an explicit target list instead of `lldb-test-depends`;<br>• save the compiler cache only from scheduled or manual runs;<br>• set `timeout-minutes: 120`;<br>• bump ccache-action to v1.2.25.<br>The daily run is what gives PRs a warm cache. Upstream's 10 GB cache pool turns over in about 36 hours, and PR caches aren't shared between PRs. |
+
+## 3. Comms queue
+
+| # | What | Draft | Waiting on | Earliest | Done |
+|---|---|---|---|---|---|
+| 1 | #216711 merge ping | `drafts/pr-216711-ping.md` | nothing | now | [ ] |
+| 2 | DM to David Chisnall | `drafts/dm-davidchisnall.md` (refreshed 2026-11-28) | nothing | now | [ ] |
+| 3 | RFC follow-up on <https://discourse.llvm.org/t/91623> | `drafts/rfc-followup-ci.md` | David's answer, or about 7 days; the audit and validation results | about 2026-12-05 | [ ] |
+| 4 | Invite @fseiffert and @mcarans to test the fork branch | part of 3, plus `TESTING.md` (to be written) | 3 | with 3 | [ ] |
+| 5 | Ask Jonas for an explicit OK before the first plugin PR (5) | part of 3 | 3 | with 3 | [ ] |
+| 6 | Request commit access | none | 3–5 merged PRs | later | [ ] |
+
+The RFC follow-up should be honest about the size: 29 PRs, about 6.2k lines
+of production code, 3.8k of tests and 0.3k of CI. The RFC said 8.7k lines in
+20 PRs.
+
+## 4. PR queue
+
+Keep at most 2–3 open at a time.
+
+| PR | Branch (on the fork) | What | State | Upstream | Reviewers to tag |
+|---|---|---|---|---|---|
+| 1 | `lldb-dwarf-objc-msvc-inheritance` | MSVC ObjC DWARF crash fix | approved, needs merging | #216711 | Michael137 |
+| 2 | to be re-cut as a single commit on main | Shell helper: GNUstep flags only when asked | ready after the rebase | — | DavidSpickett, labath |
+| 3 | to be re-cut | Shell helper: `--no-debug-info` | ready after the rebase | — | DavidSpickett, labath |
+| 4 | to be re-cut | the GNUstep CI workflow | the CI changes above, then a fork run | — | boomanaiden154, DavidSpickett, JDevlieghere |
+| 5 | `upstream-pr/05-*` (renumbered) | class descriptors, ISA map, dynamic types | after Jonas's OK and PR 4's review | — | davidchisnall, Michael137, Teemperor, JDevlieghere |
+| 6– | `upstream-pr/NN-*` | the rest, in order (HANDOVER §4) | one at a time | — | per area (below) |
+
+**Reviewers by area:**
+- libobjc2 ABI: davidchisnall (theraven)
+- Linux and the test suite: DavidSpickett, labath
+- expressions, formatters and thread plans: Michael137, jimingham
+- type-system use: Teemperor
+- API conventions: bulbazord
+- CI: boomanaiden154
+- overall: JDevlieghere
+
+**Milestones:**
+- M1: harness and CI (2–4)
+- M2: core runtime (5–12), followed by a short progress note on the RFC
+- M3: formatters
+- M4: DeclVendor, MinGW and the rest
+
+## 5. Checklist for each PR (you)
+
+1. Read the diff (`git show upstream-pr/NN-*`) and Claude's reviewer guide
+   (`drafts/prs/NN-*.md`). The AI policy says you must have read every line
+   and be able to answer questions about it.
+2. Write the PR description yourself: motivation, approach, impact and open
+   questions. End it with `Assisted-by: Claude Code`, because LLVM
+   squash-merges and the description becomes the commit message.
+3. Push the branch to the fork, open the PR against `llvm/llvm-project:main`,
+   and tag the reviewers. If it depends on an unmerged PR, say "depends on #X;
+   review only the last commit".
+4. Answer review comments in your own words. Claude analyses each comment,
+   prototypes the change in the owning commit, re-runs the checks and gives you
+   a branch to force-push.
+5. After a merge, Claude rebases the rest of the series and refreshes the
+   #216709 umbrella description for you to paste.
+
+## 5b. Small first PRs the audit turned up (your call)
+
+These are bugs in code that is **already upstream**, found while auditing our
+copies of it. Each is a few lines plus a test and is independent of the
+series. That is exactly the "start with small contributions" the AI policy
+recommends, and it builds a track record before the big series. Claude can
+prepare any of them as a single commit on main.
+1. **Apple's ObjC exception recognizer.** It stores a null dynamic value, so
+   `frame variable` at an exception breakpoint crashes LLDB for `@throw nil`
+   on macOS (`AppleObjCRuntimeV2.cpp`). The fix is one line.
+2. **StringPrinter** computes buffer sizes in 32 bits, so an uncapped
+   summary with a large source size wraps them.
+3. **`language objc class-table dump`** iterates the ISA map while
+   descriptors can be added to it. The fix is to snapshot the map first.
+
+## 6. Cleanup list (nothing is deleted until you tick it)
+
+Claude fills in sizes before you decide.
+
+**WSL**
+- [ ] `~/code/llvm-project/build-old-20261123` (8.9 GB): the pre-restore
+      build, moved aside. Claude still borrows its `clang-format` until the
+      new build has one.
+- [ ] `~/code/llvm-project/build-stage1` (1.1 GB): replaced by the system
+      clang 21.
+- [ ] `~/gnustep-src/build` (4.7 MB): a stale libobjc2 build from Ubuntu 24.
+- [ ] Old local branches whose fork copies are identical, plus
+      `stash@{0}`.
+- [ ] Prune the 39 `backup/*` tags down to r3-final, r4-final, r7,
+      r7-pre-rebase and the r8 ones.
+- [ ] `git worktree prune`, for the dead `wt17` entry.
+- **Keep** `~/code/gnustep-lldb-tools__INITIAL`. Your `llvm_lldb_debug` MCP
+  server runs `lldb_mcp/lldb_mcp.py` from it (registered in
+  `~/.claude.json`). If you want it gone, move `lldb_mcp/` into this repo
+  first and re-register the server.
+
+**Windows**
+These are all small (about 120 MB together), so clearing them is mostly tidiness:
+- [ ] `C:\tmp\claude-r4` (4.5 MB), and the old logs in `C:\tmp\w` (0.3 MB).
+- [ ] `C:\code\gnustep-src-mingw` (115 MB), `llvm_archive` (1.2 MB),
+      `gnustep-prefix-mingw-static` (1.6 MB), `gnustep-patches` (4 KB).
+- **Keep** `C:\code\libobjc2`: it is the source tree of the MSVC libobjc2
+  build in `C:\code\libobjc2-build`.
+
+**Fork**
+- [ ] The `windows/round4` tag, and old experiment branches (`msys-garbage`,
+      `add-msys*`, `cleanup-*`, `msys2-setup*`, `post-msys-fixes`,
+      `gnustep/wave1`, `gnustep/review-base`, `base-point`).
+
+## 7. What Claude is doing meanwhile
+
+- [x] Restore the GNUstep stack (now in `~/opt/gnustep`) and a fresh `build/`
+      using clang 21 and ccache.
+- [ ] Baseline build and tests at the old tip `8940e879a657`.
+- [x] Rebase onto current main (`2e6a92abfd76`): `gnustep/pr-series-r8`, 29
+      commits. It includes:
+      - adapting to the Clike work: `GNUstepObjCRuntime.cpp` is free of
+        TypeSystemClang, and uses `GetScratchTypeSystemForLanguage` plus the
+        generic `CompilerType` type classes;
+      - the StringRef API changes;
+      - relying on upstream's new Windows `DEBUG_INFO_FLAG`, with a MinGW
+        default added (to be checked on Windows);
+      - splitting PRs 15 and 19;
+      - the CI changes;
+      - re-cutting PRs 2–4 as single commits on main.
+
+      Every commit is clang-format clean.
+- [x] Baseline on the restored machine, at the old tip: 211 + 29 unit tests,
+      18/18 GNUstep tests and BuildScript, all passing.
+- [x] **Audit round 3 done.**
+  - The findings, verified: 3 blockers, 12 should-fix, 10 nits and 3 plausible (2 refuted).
+  - All are fixed in their owning commits, with regression tests where possible.
+  - Every commit is clang-format clean.
+  - Details: `drafts/security-audit-r3-report.md` and `-response.md`.
+- [ ] Build and test the rebased tip, then each commit. This is slow: the
+      shared VM limits builds to `-j4 -l 12`. A syntax-only compile per commit
+      is running in the meantime.
+- [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
+      mutation. They need a full sanitizer build, so they wait for a quiet
+      time on the VM.
+- [ ] The security audit (workflow and Codex round 3), then ASan/UBSan,
+      fuzzing, the hostile inferior and core mutation, with fixes folded into
+      their owning commits.
+- [ ] The full validation matrix: Linux per commit, Windows MSVC and MinGW,
+      macOS coverage, and the fork CI.
+- [ ] Refresh the drafts (the DM, the RFC follow-up, and the PR 2–5 guides).
