@@ -8,6 +8,9 @@
 # PROJECT_ROOT  llvm-project checkout (default: ../llvm-project next to this repo)
 # BUILD_DIR     configured LLDB build dir inside it (default: build)
 # LOG_DIR       where full build logs go (default: /tmp/gnustep-verify)
+# NINJA_ARGS    extra ninja arguments, e.g. "-j5 -l 15" on a shared machine
+# NICE          niceness for the builds and tests (default: 0)
+# LIT_ARGS      extra llvm-lit arguments, e.g. "-j 5"
 #
 # Checks out each commit (detached) in PROJECT_ROOT, so the working tree must be
 # clean and nothing else may be using the build dir. Per commit: regenerate
@@ -32,7 +35,8 @@ for c in "$@"; do
   for t in LanguageRuntimeObjCGNUstepTests LanguageObjCTests; do
     ninja -C "$BUILD_DIR" -t targets all 2>/dev/null | grep -q "^$t:" && targets+=("$t")
   done
-  if ! ninja -C "$BUILD_DIR" "${targets[@]}" > "$LOG_DIR/build-$sha.log" 2>&1; then
+  # shellcheck disable=SC2086 # NINJA_ARGS is a list of flags.
+  if ! nice -n "${NICE:-0}" ninja ${NINJA_ARGS:-} -C "$BUILD_DIR" "${targets[@]}" > "$LOG_DIR/build-$sha.log" 2>&1; then
     echo "$(git log -1 --format='%h %s') | BUILD FAILED"
     grep error: "$LOG_DIR/build-$sha.log" | head -5
     continue
@@ -46,7 +50,8 @@ for c in "$@"; do
     [[ " ${targets[*]} " == *" $(basename $p) "* ]] && [ -x "$b" ] &&
       u+="$(basename $p): $("$b" 2>&1 | grep -E '^\[  (PASSED|FAILED)' | tr '\n' ' ') "
   done
-  l=$(./$BUILD_DIR/bin/llvm-lit -s --filter=objc-gnustep \
+  # shellcheck disable=SC2086 # LIT_ARGS is a list of flags.
+  l=$(nice -n "${NICE:-0}" ./$BUILD_DIR/bin/llvm-lit -s ${LIT_ARGS:-} --filter=objc-gnustep \
         $BUILD_DIR/tools/lldb/test/Shell $BUILD_DIR/tools/lldb/test/API 2>&1 |
       grep -E "^(FAIL|UNRESOLVED|XPASS):|^  (Passed|Failed|Unresolved|Unsupported)" | tr '\n' ' ')
   echo "$(git log -1 --format='%h %s') | werror: $w | $u| lit: $l"
