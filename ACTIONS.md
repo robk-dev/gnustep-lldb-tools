@@ -141,7 +141,8 @@ recommends. Descriptions and reviewer guides:
    workflow (`ci/macos-validation`): results pending.
 3. **`upstream-fix/class-table-dump-copy`**: `language objc class-table dump`
    iterates over a copy of the ISA map. **No upstream reproducer:** Apple's
-   descriptors don't add to the map, so this is NFC there. It only mattered
+   descriptors don't add to the map, so this is NFC there, and upstream's
+   small GNUstep runtime never fills the map at all. It only mattered
    for the GNUstep descriptors before the audit, and the series fixed those
    directly. It adds the first test of the command (macOS). **Recommended:
    hold it**, and offer it only if a reviewer of the GNUstep PRs asks. The
@@ -276,6 +277,17 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       starts. So the series adds no API test failures. With the whole Shell
       suite at 0 failures, that's the evidence C and C++ users aren't
       affected.
+- [x] **D8, first r8 fork run (2026-11-29, run 46311208917):** the cold
+      build took 55½ minutes with ClangIR off (64 for r7), and the unit
+      tests passed (227 + 32). **No lit test ran:** PR 4's explicit target
+      list lacked `llvm-config`, which lit runs as it starts. Hiding every
+      binary those targets don't build reproduced it locally, and showed
+      that PR 29's test also needs `llvm-nm`. With both added, all 22 GNUstep
+      tests and BuildScript pass with nothing else present. Fixed in PR 4;
+      the tip is now `7bda2ba4c409`, which differs from `dde507cc4594` only
+      in the workflow, so the per-commit and suite results above still
+      hold. Backup tag: `backup/pr-series-r8-pre-citargets-20261129`. Re-runs
+      of the tip (warm) and of PR 4 alone (`ci/r8-pr4`, cold) are running.
 - [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
       mutation. They need a full sanitizer build, so they wait for a quiet
       time on the VM.
