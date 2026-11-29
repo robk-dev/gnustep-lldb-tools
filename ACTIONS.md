@@ -216,11 +216,13 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
 
       The first run found a broken new unit test, `RealizedTypeMustFitTheIvar`:
       its type system wasn't shared, so `GetByteSize` failed. It's fixed in
-      PR 20. The whole Shell suite is running.
-- [ ] Show that each new regression test fails without its fix.
+      PR 20. Whole Shell suite: 644 pass, 187 unsupported, 6 expected
+      failures, **0 failures**.
+- [x] Each new Shell regression test fails against the pre-audit plugin
+      code: two out-of-memory aborts and a SIGSEGV. It passes with the
+      fixes. Details: `drafts/security-audit-r3-response.md`.
 - [ ] Each commit on its own (`verify_commits.sh`, with `NICE=10
-      NINJA_ARGS="-j5 -l 15" LIT_ARGS="-j 5"`). That's many hours locally;
-      the fork CI covers the tip.
+      NINJA_ARGS="-j5 -l 15" LIT_ARGS="-j 5"`): running since 2026-11-29.
 - [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
       mutation. They need a full sanitizer build, so they wait for a quiet
       time on the VM.
