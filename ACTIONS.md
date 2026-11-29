@@ -116,18 +116,36 @@ Keep at most 2–3 open at a time.
 
 ## 5b. Small first PRs the audit turned up (your call)
 
-These are bugs in code that is **already upstream**, found while auditing our
-copies of it. Each is a few lines plus a test and is independent of the
-series. That is exactly the "start with small contributions" the AI policy
-recommends, and it builds a track record before the big series. Claude can
-prepare any of them as a single commit on main.
-1. **Apple's ObjC exception recognizer.** It stores a null dynamic value, so
-   `frame variable` at an exception breakpoint crashes LLDB for `@throw nil`
-   on macOS (`AppleObjCRuntimeV2.cpp`). The fix is one line.
-2. **StringPrinter** computes buffer sizes in 32 bits, so an uncapped
-   summary with a large source size wraps them.
-3. **`language objc class-table dump`** iterates the ISA map while
-   descriptors can be added to it. The fix is to snapshot the map first.
+These fix code that is **already upstream**, found while auditing our copies
+of it. Each is one commit on `2e6a92abfd76` (the series base) and applies
+cleanly to current main. They are independent of the series, and of each
+other. That is the "start with small contributions" the AI policy
+recommends. Descriptions and reviewer guides:
+`drafts/prs/upstream-fix-*.md`.
+
+1. **`upstream-fix/stringprinter-sizes`**: StringPrinter computed its buffer
+   size in 32 bits. With a length of 2^31 or more (uncapped, or a large
+   `target.max-string-summary-length`), it wrapped to a small buffer, which
+   the dump then walked past. **Reproduced on Linux: LLDB crashes**
+   (SIGSEGV in `DumpEncodedBufferToStream`) on `frame variable` of a
+   `char16_t` array of 2^31 + 8 elements. The new unit test and Shell test
+   both fail without the fix and pass with it. With the fix: the whole
+   Shell suite (626 pass, 0 failures), 110 string and data-formatter API
+   tests and the 39 formatter unit tests all pass. **Recommended first.**
+2. **`upstream-fix/objc-exception-nil`**: Apple's ObjC exception recognizer
+   stores an empty value when what is thrown has no dynamic type
+   (`@throw nil`), and `frame variable` at the throw then crashes. It's the
+   same one-line fix as the series' GNUstep recognizer, whose Shell test
+   crashed without it. The new API test only runs on macOS, and upstream's
+   macOS premerge skips LLDB's tests, so it runs on the fork's macOS
+   workflow (`ci/macos-validation`): results pending.
+3. **`upstream-fix/class-table-dump-copy`**: `language objc class-table dump`
+   iterates over a copy of the ISA map. **No upstream reproducer:** Apple's
+   descriptors don't add to the map, so this is NFC there. It only mattered
+   for the GNUstep descriptors before the audit, and the series fixed those
+   directly. It adds the first test of the command (macOS). **Recommended:
+   hold it**, and offer it only if a reviewer of the GNUstep PRs asks. The
+   RFC follow-up draft now says two fixes plus this one.
 
 ## 6. Cleanup list (nothing is deleted until you tick it)
 
