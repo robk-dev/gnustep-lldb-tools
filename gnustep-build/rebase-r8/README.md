@@ -22,3 +22,15 @@ as a record, and for reuse on the next rebase.
 Per-commit clang-format used `clang/tools/clang-format/git-clang-format` with
 `--extensions cpp,c,h,inc`, so that `.m` tests, whose breakpoint line numbers
 are absolute, were left alone.
+
+Added 2026-11-29:
+- `syncheck.py <build> <main-src> <worktree> <files...>` syntax-checks files
+  from another worktree, using the main build's `compile_commands.json`. The
+  worktree's own include directories come first. Headers are checked
+  through every `.cpp` in their directory. Use it to check a commit without
+  rebuilding.
+- `rewrites.py <repo> <base> <tip>` lists, for each commit, how many lines
+  of each earlier commit of the series it rewrites. A large count where the
+  later commit is a fix, not a generalization, means the earlier PR is
+  weaker on its own than it should be. That's how the PR 5–7 issues were
+  found; see ACTIONS.md §7.

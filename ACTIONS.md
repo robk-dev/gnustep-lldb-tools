@@ -23,13 +23,14 @@ Last updated: 2026-11-28.
       since 2026-08-17, and premerge is green. You don't have commit access,
       so someone has to press merge. Draft: `drafts/pr-216711-ping.md`.
 - [ ] **DM David Chisnall.** The draft `drafts/dm-davidchisnall.md` was
-      refreshed on 2026-11-28 and is ready for your rewrite. Then wait up to
+      refreshed on 2026-11-29 and is ready for your rewrite. Then wait up to
       about 7 days for his answer before the RFC follow-up.
-- [ ] **Free RAM in WSL.** `/tmp` is a RAM-backed tmpfs, and another
-      project's temporary directories hold about 5 GB of it. Together with
-      that project's processes, this pushed the LLVM build into heavy
-      swapping on 2026-11-28. Claude hasn't touched them. Either clear them
-      out or raise `memory=` in `.wslconfig` (currently about 16.6 GB).
+- [x] **More memory for WSL**: raised to 20 cores and about 19.7 GB
+      (2026-11-29).
+- [x] **Push `ci/r8-validation` to the fork, and push the tools repo**:
+      approved 2026-11-29. `ci/r8-validation` is the r8 tip plus one
+      fork-only commit that runs the GNUstep workflow on push, together
+      with the plugin's unit tests and BuildScript. Nothing goes upstream.
 - [ ] **Codex round 3 is blocked by OpenAI's content filter.** It flagged
       the security-audit brief twice ("possible cybersecurity risk"), once
       even after it was re-worded as a robustness review. Options:
@@ -166,7 +167,6 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
 
 - [x] Restore the GNUstep stack (now in `~/opt/gnustep`) and a fresh `build/`
       using clang 21 and ccache.
-- [ ] Baseline build and tests at the old tip `8940e879a657`.
 - [x] Rebase onto current main (`2e6a92abfd76`): `gnustep/pr-series-r8`, 29
       commits. It includes:
       - adapting to the Clike work: `GNUstepObjCRuntime.cpp` is free of
@@ -187,15 +187,31 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
   - All are fixed in their owning commits, with regression tests where possible.
   - Every commit is clang-format clean.
   - Details: `drafts/security-audit-r3-report.md` and `-response.md`.
-- [ ] Build and test the rebased tip, then each commit. This is slow: the
-      shared VM limits builds to `-j4 -l 12`. A syntax-only compile per commit
-      is running in the meantime.
+- [x] A syntax-only compile of each of the 29 commits: all OK.
+- [x] **2026-11-29: a per-PR standalone check.** `rewrites.py` lists which
+      later commits rewrite which earlier PR's lines. Reading PRs 5–7 on
+      their own turned up three things, now fixed in the PR that introduces
+      the code:
+      - PR 5 negated a signed instance size (undefined at `INT64_MIN`);
+      - PR 6 used `std::mutex` without `<mutex>`;
+      - PR 7's step-through plan could collect a stale result after a
+        failed setup, and could leave its pre-resume action behind. PR 9's
+        guards for the plan moved into PR 7.
+
+      The tip is byte-identical. PR 9's message is reworded to match.
+      Backup tags: `backup/pr-series-r8-pre-{pr5fix,pr6inc,pr7plan,msg9}-20261129`.
+- [ ] Build and test the rebased tip, then each commit. The 2026-11-29
+      build (20 cores, under `nice 10 -j5 -l 15`) runs mostly one job at a
+      time, because other jobs' disk I/O keeps the load above the cap.
+      The fork CI would be faster: see section 1.
 - [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
       mutation. They need a full sanitizer build, so they wait for a quiet
       time on the VM.
-- [ ] The security audit (workflow and Codex round 3), then ASan/UBSan,
-      fuzzing, the hostile inferior and core mutation, with fixes folded into
-      their owning commits.
 - [ ] The full validation matrix: Linux per commit, Windows MSVC and MinGW,
       macOS coverage, and the fork CI.
-- [ ] Refresh the drafts (the DM, the RFC follow-up, and the PR 2–5 guides).
+- [x] Refresh the drafts:
+      - the DM, which adds libobjc2's 7-entry `SmallObjectClasses` indexed
+        by a 3-bit tag;
+      - the RFC follow-up, for r8, with placeholders for the r8 results;
+      - the PR 2–7 descriptions and reviewer guides.
+- [ ] The guides for PR 8 onwards, written as each PR comes up.
