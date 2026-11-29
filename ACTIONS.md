@@ -266,6 +266,16 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       The tip tree is byte-identical throughout. Backup tags:
       `backup/pr-series-r8-pre-{runlines,size-url}-20261129`.
       `verify_commits.sh` now keeps each commit's lit log (`lit-<sha>.log`).
+- [x] **D1: the whole API suite at the base and at the tip, on Linux**
+      (2026-11-29). Base `2e6a92abfd76`: 1124 pass, 269 unsupported, 16
+      expected failures. Tip `dde507cc4594`: 1126 pass (the two GNUstep API
+      tests), 269 unsupported, 16 expected failures, and one failure,
+      `TestSBPlatform.test_get_reports_write_failure_remote`. That one is the
+      machine: it passes 3 times in 10 at both the base and the tip, failing
+      with `Failed to connect to 127.0.0.1:<port>` to the `lldb-server` it
+      starts. So the series adds no API test failures. With the whole Shell
+      suite at 0 failures, that's the evidence C and C++ users aren't
+      affected.
 - [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
       mutation. They need a full sanitizer build, so they wait for a quiet
       time on the VM.
