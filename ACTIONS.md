@@ -286,11 +286,40 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       tests and BuildScript pass with nothing else present. Fixed in PR 4;
       the tip is now `7bda2ba4c409`, which differs from `dde507cc4594` only
       in the workflow, so the per-commit and suite results above still
-      hold. Backup tag: `backup/pr-series-r8-pre-citargets-20261129`. Re-runs
-      of the tip (warm) and of PR 4 alone (`ci/r8-pr4`, cold) are running.
-- [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
-      mutation. They need a full sanitizer build, so they wait for a quiet
-      time on the VM.
+      hold. Backup tag: `backup/pr-series-r8-pre-citargets-20261129`.
+      **Re-runs, green:** PR 4 alone on main (`ci/r8-pr4`), nothing cached:
+      49½ minutes, `objc-gnustep-print.m` passes (run 46317424466). The tip,
+      warm: about 6 minutes, 22/22 GNUstep tests, 224 + 32 unit tests and
+      BuildScript pass (run 46317420347). The guard check is re-running on
+      `ci/r8-guard`.
+- [x] **PR 7: stepping into a send to a corrupted receiver killed the
+      inferior** (found by the hostile inferior, 2026-11-29). The step's
+      `objc_msg_lookup` call faults on the bad receiver; LLDB unwinds it and
+      gives up the step, but the call's SIGSEGV stays the thread's stop
+      reason, and resuming the step hands it to the inferior. Now the plan
+      restores the thread's state after a failed call, and the step stops at
+      the fault, as `continue` does. PR 7's stepping test has a new case,
+      which fails without the fix; PR 24 converts its RUN line like the
+      others. Tip `53a4cd781772` (backup tag
+      `backup/pr-series-r8-pre-stepin-20261129`). Apple's trampoline plan has
+      the same pattern, so it is likely an upstream bug too (untested; needs
+      macOS).
+- [ ] **The dynamic tests** (started 2026-11-29; tools in `fuzz/`, findings
+      in `drafts/security-audit-r3-response.md`): the ASan/UBSan build is
+      running in `~/code/llvm-asan/build-asan` (branch
+      `gnustep/audit-fuzzers`, local only), throttled by the shared VM's load.
+      Ready for it: three fuzzers with seed corpora, the hostile inferior
+      (21 cases) and the core mutator. Against the regular build the
+      hostile inferior found D-1 (fixed in PR 7, above) and D-2 (a nit).
+- [ ] **Decide: core files (D-3).** On a Linux core with the default
+      `coredump_filter`, the plugin finds no classes, so no dynamic types or
+      Foundation summaries: class names and type strings live in `.rodata`,
+      which the kernel doesn't dump, and the plugin reads through the
+      process. Reading strings through the target (as upstream's string
+      formatters do) would fix it. Options: (a) fix it in the owning commits
+      (5, 20 and the method-list reader); (b) a separate PR at the end;
+      (c) document it as a limit. Claude recommends (b): it's a feature, not
+      a regression, and it keeps the reviewed PRs as they are.
 - [ ] The full validation matrix: Linux per commit, Windows MSVC and MinGW,
       macOS coverage, and the fork CI.
 - [x] Refresh the drafts:
