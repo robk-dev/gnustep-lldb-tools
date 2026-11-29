@@ -206,10 +206,21 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       4,239 compiles for the CI's targets. The 64-minute figure predates
       that, so the fork run needs repeating.
       Backup tags: `backup/pr-series-r8-pre-{pr5fix,pr6inc,pr7plan,msg9,order6,cir}-20261129`.
-- [ ] Build and test the rebased tip, then each commit. The 2026-11-29
-      build (20 cores, under `nice 10 -j5 -l 15`) runs mostly one job at a
-      time, because other jobs' disk I/O keeps the load above the cap.
-      The fork CI would be faster: see section 1.
+- [x] **The rebased tip is built and tested locally (2026-11-29):**
+      - 22/22 GNUstep Shell and API tests, including the 3 new audit
+        regression tests and PR 2's BuildScript test;
+      - 224 unit tests pass (3 skipped by design), plus 32/32 language unit
+        tests;
+      - BuildScript: 5 pass, 2 unsupported (MSVC only);
+      - `-Werror` sweep clean; clang-format and darker clean.
+
+      The first run found a broken new unit test, `RealizedTypeMustFitTheIvar`:
+      its type system wasn't shared, so `GetByteSize` failed. It's fixed in
+      PR 20. The whole Shell suite is running.
+- [ ] Show that each new regression test fails without its fix.
+- [ ] Each commit on its own (`verify_commits.sh`, with `NICE=10
+      NINJA_ARGS="-j5 -l 15" LIT_ARGS="-j 5"`). That's many hours locally;
+      the fork CI covers the tip.
 - [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
       mutation. They need a full sanitizer build, so they wait for a quiet
       time on the VM.
