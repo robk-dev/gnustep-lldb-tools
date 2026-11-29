@@ -17,7 +17,8 @@
 # build.ninja (so the target list is that commit's), build lldb, lldb-test and
 # whichever GNUstep unit-test targets exist there, run the -Werror sweep over the
 # files the series touches, run those unit tests, and run every objc-gnustep
-# Shell and API test.
+# Shell and API test. Build and lit logs go to LOG_DIR as build-<sha>.log and
+# lit-<sha>.log.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="${PROJECT_ROOT:-$(dirname "$(dirname "$SCRIPT_DIR")")/llvm-project}"
 BUILD_DIR="${BUILD_DIR:-build}"
@@ -50,9 +51,13 @@ for c in "$@"; do
     [[ " ${targets[*]} " == *" $(basename $p) "* ]] && [ -x "$b" ] &&
       u+="$(basename $p): $("$b" 2>&1 | grep -E '^\[  (PASSED|FAILED)' | tr '\n' ' ') "
   done
+  # The full lit output, with the output of any failing test, goes to
+  # lit-<sha>.log so a failure can be read without re-running the commit.
   # shellcheck disable=SC2086 # LIT_ARGS is a list of flags.
-  l=$(nice -n "${NICE:-0}" ./$BUILD_DIR/bin/llvm-lit -s ${LIT_ARGS:-} --filter=objc-gnustep \
-        $BUILD_DIR/tools/lldb/test/Shell $BUILD_DIR/tools/lldb/test/API 2>&1 |
-      grep -E "^(FAIL|UNRESOLVED|XPASS):|^  (Passed|Failed|Unresolved|Unsupported)" | tr '\n' ' ')
+  nice -n "${NICE:-0}" ./$BUILD_DIR/bin/llvm-lit -sv ${LIT_ARGS:-} --filter=objc-gnustep \
+        $BUILD_DIR/tools/lldb/test/Shell $BUILD_DIR/tools/lldb/test/API \
+        > "$LOG_DIR/lit-$sha.log" 2>&1
+  l=$(grep -E "^(FAIL|UNRESOLVED|XPASS):|^  (Passed|Failed|Unresolved|Unsupported)" \
+        "$LOG_DIR/lit-$sha.log" | tr '\n' ' ')
   echo "$(git log -1 --format='%h %s') | werror: $w | $u| lit: $l"
 done
