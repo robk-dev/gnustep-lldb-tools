@@ -192,7 +192,10 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       later commits rewrite which earlier PR's lines. Reading PRs 5–7 on
       their own turned up three things, now fixed in the PR that introduces
       the code:
-      - PR 5 negated a signed instance size (undefined at `INT64_MIN`);
+      - PR 5 negated a signed instance size (undefined at `INT64_MIN`).
+        Later the same day: a negative size is minus the class's own ivar
+        size, not an instance size, so PRs 5 and 9 now record it as unknown,
+        as PR 20 does;
       - PR 6 used `std::mutex` without `<mutex>`;
       - PR 7's step-through plan could collect a stale result after a
         failed setup, and could leave its pre-resume action behind. PR 9's
@@ -221,8 +224,30 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
 - [x] Each new Shell regression test fails against the pre-audit plugin
       code: two out-of-memory aborts and a SIGSEGV. It passes with the
       fixes. Details: `drafts/security-audit-r3-response.md`.
-- [ ] Each commit on its own (`verify_commits.sh`, with `NICE=10
-      NINJA_ARGS="-j5 -l 15" LIT_ARGS="-j 5"`): running since 2026-11-29.
+- [x] **Each commit on its own, on Linux** (`verify_commits.sh`, with
+      `NICE=10 NINJA_ARGS="-j5 -l 15" LIT_ARGS="-j 5"`, about 75 minutes for
+      all 29). Final run, 2026-11-29, on tip `dde507cc4594`: all 29 build
+      and are `-Werror` clean, and pass every unit test and every GNUstep
+      Shell and API test present at that commit, with none unsupported. The
+      lit count grows from 1 (upstream's `objc-gnustep-print.m`, which
+      passes at PR 1) to 22 at the tip. Windows per-commit is still D6.
+      The first run (2026-11-29): every commit builds and is `-Werror`
+      clean, and every unit test passes. But the three audit Shell tests
+      failed at PRs 15–23. They used `%inferior_target`/`%inferior_abi`,
+      which only exist from PR 24 (MinGW). They now use the old RUN lines in
+      PRs 15, 17 and 18, and PR 24 converts them along with the other nine.
+      The same day's rewrite-pair review (`rewrites.py`) changed two more
+      things in their owning commits:
+      - PRs 5 and 9 record a non-positive instance size as unknown (see
+        above);
+      - PR 21 adds the NSURL provider in its final form. Its fallback to
+        Apple's provider could never run, and its comment pointed at a date
+        provider that has no such fallback. PR 22 now only adds the
+        NSException and NSError providers.
+
+      The tip tree is byte-identical throughout. Backup tags:
+      `backup/pr-series-r8-pre-{runlines,size-url}-20261129`.
+      `verify_commits.sh` now keeps each commit's lit log (`lit-<sha>.log`).
 - [ ] The dynamic tests: ASan/UBSan, fuzzing, the hostile inferior and core
       mutation. They need a full sanitizer build, so they wait for a quiet
       time on the VM.
@@ -232,5 +257,6 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       - the DM, which adds libobjc2's 7-entry `SmallObjectClasses` indexed
         by a 3-bit tag;
       - the RFC follow-up, for r8, with placeholders for the r8 results;
-      - the PR 2–7 descriptions and reviewer guides.
-- [ ] The guides for PR 8 onwards, written as each PR comes up.
+      - the PR 2–8 descriptions and reviewer guides.
+- [ ] The guides for PR 9 onwards, written as each PR comes up (PR 2–8
+      are done).
