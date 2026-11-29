@@ -199,7 +199,13 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
         guards for the plan moved into PR 7.
 
       The tip is byte-identical. PR 9's message is reworded to match.
-      Backup tags: `backup/pr-series-r8-pre-{pr5fix,pr6inc,pr7plan,msg9}-20261129`.
+      Same day: PR 8 no longer moves a helper function (PR 6 now adds its
+      own after the existing one), and **PR 4's workflow builds with
+      `-DCLANG_ENABLE_CIR=OFF`**. Upstream turned ClangIR on by default on
+      2026-10-21 (#221291), which drags MLIR into every clang build: 545 of
+      4,239 compiles for the CI's targets. The 64-minute figure predates
+      that, so the fork run needs repeating.
+      Backup tags: `backup/pr-series-r8-pre-{pr5fix,pr6inc,pr7plan,msg9,order6,cir}-20261129`.
 - [ ] Build and test the rebased tip, then each commit. The 2026-11-29
       build (20 cores, under `nice 10 -j5 -l 15`) runs mostly one job at a
       time, because other jobs' disk I/O keeps the load above the cap.
