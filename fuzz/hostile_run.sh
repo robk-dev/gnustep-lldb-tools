@@ -3,8 +3,10 @@
 # and report any hang, crash or sanitizer report. Errors from LLDB are fine.
 #
 # usage: hostile_run.sh <lldb> <hostile-binary> <log-dir>
-# Meant for an ASan/UBSan build of LLDB; set ASAN_SYMBOLIZER_PATH.
+# Meant for an ASan/UBSan build of LLDB; set ASAN_SYMBOLIZER_PATH. TIMEOUT is
+# the time per session (default 60; a sanitized LLDB wants more).
 LLDB=$1 EXE=$2 LOGS=$3
+T=${TIMEOUT:-60}
 mkdir -p "$LOGS"
 export ASAN_OPTIONS=${ASAN_OPTIONS:-detect_leaks=0}
 export UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1:halt_on_error=1}
@@ -23,7 +25,7 @@ check() { # name, exit code, log
 }
 for v in $VARS; do
   log="$LOGS/$v.log"
-  timeout 60 "$LLDB" --no-lldbinit -b -o "breakpoint set -n stop_here" -o run \
+  timeout "$T" "$LLDB" --no-lldbinit -b -o "breakpoint set -n stop_here" -o run \
     -o "frame select 1" \
     -o "frame variable $v" -o "frame variable -P 3 $v" \
     -o "frame variable -d run-target -P 2 $v" -o "frame variable -d run-target *$v" \
@@ -32,12 +34,12 @@ for v in $VARS; do
   check "$v" $? "$log"
 done
 log="$LOGS/step-in.log"
-timeout 60 "$LLDB" --no-lldbinit -b \
+timeout "$T" "$LLDB" --no-lldbinit -b \
   -o 'breakpoint set -p "A send to the corrupted receiver"' -o run \
   -o "thread step-in" -o bt -o kill -- "$EXE" > "$log" 2>&1
 check step-in $? "$log"
 log="$LOGS/all.log"
-timeout 120 "$LLDB" --no-lldbinit -b -o "breakpoint set -n stop_here" -o run \
+timeout "$((2 * T))" "$LLDB" --no-lldbinit -b -o "breakpoint set -n stop_here" -o run \
   -o "frame select 1" -o "frame variable" -o "frame variable -d run-target" \
   -o kill -- "$EXE" > "$log" 2>&1
 check all-locals $? "$log"

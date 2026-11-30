@@ -20,6 +20,19 @@ cmake -G Ninja -S llvm -B build-asan -DCMAKE_BUILD_TYPE=Release \
   -DLLDB_TEST_OBJC_GNUSTEP_BASE_DIR=<prefix>
 ```
 
+`run_all.sh <worktree> <work-dir>` then runs everything below in order,
+unattended: the build, the plugin's unit tests, the GNUstep Shell and API
+tests, the whole Shell suite, the hostile inferior and the core mutator,
+with the three fuzzers in the background. Its header lists its settings.
+Leak checking is off: LLDB leaks on purpose at exit.
+
+The API tests run Python, which isn't instrumented, so the ASan runtime has
+to be preloaded into it to load liblldb. Preloading it everywhere breaks
+the sanitized executables Python starts (lldb-server, clang: "linked
+against incompatible ASan runtimes"). `asan-python/sitecustomize.py`, put
+on `PYTHONPATH` with `ASAN_PY_RUNTIME` naming the runtime, preloads it into
+each Python process and nothing else.
+
 ## Fuzzers (`harnesses/`)
 
 | Fuzzer | What it feeds | Input |
@@ -28,7 +41,8 @@ cmake -G Ninja -S llvm -B build-asan -DCMAKE_BUILD_TYPE=Release \
 | `lldb-gnustep-parsers-fuzzer` | the method type splitter, `ParseIvarOffsetSymbol`, the tagged-pointer decoders, `GNUstepFormatDate`, `IsPlausibleGSIMapBucket` | byte 0 picks one; then its input |
 | `lldb-gnustep-class-fuzzer` | `GNUstepObjCClassDescriptor`: the class, its ivar and method lists, its metaclass and superclass chain | byte 0: data model (low 2 bits), unaligned (bit 7); bytes 1-2: the class's offset; then the memory, mapped at 0x100000 |
 
-Seeds:
+Seeds and dictionary:
+- `encoding.dict`: the encoding characters, for the encoding fuzzer.
 - `dump_encodings.m` prints every ivar and method encoding gnustep-base's
   classes carry; `make_seeds.py` turns that (plus the unit tests' encodings)
   into the encoding and parser corpora.

@@ -290,8 +290,14 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       **Re-runs, green:** PR 4 alone on main (`ci/r8-pr4`), nothing cached:
       49½ minutes, `objc-gnustep-print.m` passes (run 46317424466). The tip,
       warm: about 6 minutes, 22/22 GNUstep tests, 224 + 32 unit tests and
-      BuildScript pass (run 46317420347). The guard check is re-running on
-      `ci/r8-guard`.
+      BuildScript pass (run 46317420347). **Guard check, red as it should
+      be** (run 46322305808, `ci/r8-guard`, which drops
+      `LLDB_TEST_OBJC_GNUSTEP_BASE_DIR`): the two tests that need
+      gnustep-base report UNSUPPORTED, and the job fails with "GNUstep tests
+      did not run; is the GNUstep prefix complete?". That run's cold build
+      took 80 minutes against 55½ for the same tree hours earlier: runner
+      variance, still inside the 120-minute timeout. The PR 4 draft and the
+      RFC follow-up now quote cold runs of about 50 to 85 minutes.
 - [x] **PR 7: stepping into a send to a corrupted receiver killed the
       inferior** (found by the hostile inferior, 2026-11-29). The step's
       `objc_msg_lookup` call faults on the bad receiver; LLDB unwinds it and
@@ -301,7 +307,9 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       the fault, as `continue` does. PR 7's stepping test has a new case,
       which fails without the fix; PR 24 converts its RUN line like the
       others. Tip `53a4cd781772` (backup tag
-      `backup/pr-series-r8-pre-stepin-20261129`). Apple's trampoline plan has
+      `backup/pr-series-r8-pre-stepin-20261129`); the fork CI passed all 22
+      GNUstep tests there (run 46322182879), and the PR 7 guide explains the
+      fix. Apple's trampoline plan has
       the same pattern, so it is likely an upstream bug too (untested; needs
       macOS).
 - [ ] **The dynamic tests** (started 2026-11-29; tools in `fuzz/`, findings
@@ -311,6 +319,9 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       Ready for it: three fuzzers with seed corpora, the hostile inferior
       (21 cases) and the core mutator. Against the regular build the
       hostile inferior found D-1 (fixed in PR 7, above) and D-2 (a nit).
+      `fuzz/run_all.sh` starts as soon as the build finishes and runs
+      everything unattended, in `~/fuzz-work/c3-20261130`: about 7 hours,
+      with each fuzzer running 2 hours alongside the other steps.
 - [ ] **Decide: core files (D-3).** On a Linux core with the default
       `coredump_filter`, the plugin finds no classes, so no dynamic types or
       Foundation summaries: class names and type strings live in `.rodata`,
