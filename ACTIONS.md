@@ -159,8 +159,16 @@ Claude fills in sizes before you decide.
 
 **WSL**
 - [ ] `~/code/llvm-project/build-old-20261123` (8.9 GB): the pre-restore
-      build, moved aside. Claude still borrows its `clang-format` until the
-      new build has one.
+      build, moved aside. Nothing uses it now: `build/` has its own
+      `clang-format` since 2026-11-30.
+- [ ] `~/fuzz-work` (1.2 GB): the dynamic tests' inputs and results. Most of
+      it is the 13 D-8 cores (about 80 MB each), which can go now; keep
+      `core-mutants/hang-501.core` and `crash-658.core` (D-7 and D-10) until
+      the decision above.
+- [ ] `~/code/llvm-asan` (2.9 GB) and its `build-asan` (7.3 GB): the
+      sanitizer worktree and build, on the local-only branch
+      `gnustep/audit-fuzzers`. Worth keeping while PRs are in review, to
+      re-run the fuzzers after a change to the parsers or readers.
 - [ ] `~/code/llvm-project/build-stage1` (1.1 GB): replaced by the system
       clang 21.
 - [ ] `~/gnustep-src/build` (4.7 MB): a stale libobjc2 build from Ubuntu 24.
@@ -317,22 +325,35 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       fix. Apple's trampoline plan has
       the same pattern, so it is likely an upstream bug too (untested; needs
       macOS).
-- [ ] **The dynamic tests** (started 2026-11-29; tools in `fuzz/`, findings
-      in `drafts/security-audit-r3-response.md`): the ASan/UBSan build is
-      running in `~/code/llvm-asan/build-asan` (branch
-      `gnustep/audit-fuzzers`, local only), throttled by the shared VM's load.
-      Ready for it: three fuzzers with seed corpora, the hostile inferior
-      (21 cases) and the core mutator. Against the regular build the
-      hostile inferior found D-1 (fixed in PR 7, above) and D-2 (a nit).
-      `fuzz/run_all.sh` starts as soon as the build finishes and runs
-      everything unattended, in `~/fuzz-work/c3-20261130`: about 7 hours,
-      with each fuzzer running 2 hours alongside the other steps. The first
-      full build (4 h 37 min under the shared load) failed to link `lldb`:
-      upstream's `--exclude-libs,ALL` hides the ASan runtime's symbols from
-      the shared libraries (D-5, an upstream build issue; worked around
-      locally). **Decide (D-5):** whether to offer a small upstream CMake
-      fix; Claude has no strong view, as it only bites sanitized Linux
-      builds.
+- [x] **The dynamic tests** (2026-11-29 to 30; tools in `fuzz/`, results and
+      findings in `drafts/security-audit-r3-response.md`). Against an ASan +
+      UBSan build of the r8 tip, the GNUstep unit, Shell and API tests and
+      the whole Shell suite pass (the suite's 2 failures are an ASan artifact
+      and upstream D-9); the hostile inferior's 23 cases are clean; the three
+      fuzzers ran 2 hours each (22 million inputs); 1000 mutated cores ran.
+      One plugin bug: **D-6, fixed in PR 19.** An encoding with an array of
+      millions of zero-sized records took clang minutes to lay out; the
+      parser now refuses more than one, and a further hour of fuzzing found
+      nothing. PRs 19–29 change only by that, and PR 19's message by one
+      sentence; PR 19 alone and the tip build and pass their tests again
+      (`verify_commits.sh`). Tip `da832c7b0505` (backup tag
+      `backup/pr-series-r8-pre-zerosize-20261130`).
+- [ ] **Decide: upstream bugs found by the dynamic tests** (details in the
+      audit response). None is in the series, and no upstream issue exists
+      for any of them:
+      - D-5: an ASan build with `BUILD_SHARED_LIBS` doesn't link
+        (`--exclude-libs,ALL`); a small CMake fix. Claude has no strong
+        view: it only bites sanitized Linux builds.
+      - D-7: a core or process whose `link_map` list loops hangs LLDB in
+        the POSIX dynamic loader. Claude recommends this one: a fix (stop
+        at a repeated entry) plus a test.
+      - D-8: the statistics timers use the wall clock, so a clock step
+        makes a negative duration (UB, and a bogus `statistics dump`
+        time). A one-line fix (`steady_clock`).
+      - D-9: a `memcpy` to a null buffer in `ValueObject.cpp` (UB, harmless).
+        A one-line fix.
+      - D-10: a bad `l_addr` in a core trips an assertion in
+        `ObjectFilePlaceholder` (assertion builds only).
 - [ ] **Decide: core files (D-3).** On a Linux core with the default
       `coredump_filter`, the plugin finds no classes, so no dynamic types or
       Foundation summaries: class names and type strings live in `.rodata`,
