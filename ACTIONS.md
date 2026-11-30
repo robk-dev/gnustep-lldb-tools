@@ -326,7 +326,13 @@ These are all small (about 120 MB together), so clearing them is mostly tidiness
       hostile inferior found D-1 (fixed in PR 7, above) and D-2 (a nit).
       `fuzz/run_all.sh` starts as soon as the build finishes and runs
       everything unattended, in `~/fuzz-work/c3-20261130`: about 7 hours,
-      with each fuzzer running 2 hours alongside the other steps.
+      with each fuzzer running 2 hours alongside the other steps. The first
+      full build (4 h 37 min under the shared load) failed to link `lldb`:
+      upstream's `--exclude-libs,ALL` hides the ASan runtime's symbols from
+      the shared libraries (D-5, an upstream build issue; worked around
+      locally). **Decide (D-5):** whether to offer a small upstream CMake
+      fix; Claude has no strong view, as it only bites sanitized Linux
+      builds.
 - [ ] **Decide: core files (D-3).** On a Linux core with the default
       `coredump_filter`, the plugin finds no classes, so no dynamic types or
       Foundation summaries: class names and type strings live in `.rodata`,

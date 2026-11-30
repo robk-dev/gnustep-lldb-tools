@@ -4,9 +4,11 @@ set(LLVM_LINK_COMPONENTS
   Support
   )
 
+# Three fuzzers in one directory, so each lists only its own source.
 foreach(name encoding parsers class)
   add_llvm_fuzzer(lldb-gnustep-${name}-fuzzer
     EXCLUDE_FROM_ALL
+    PARTIAL_SOURCES_INTENDED
     lldb-gnustep-${name}-fuzzer.cpp
     )
   if(TARGET lldb-gnustep-${name}-fuzzer)

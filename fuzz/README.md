@@ -33,6 +33,12 @@ against incompatible ASan runtimes"). `asan-python/sitecustomize.py`, put
 on `PYTHONPATH` with `ASAN_PY_RUNTIME` naming the runtime, preloads it into
 each Python process and nothing else.
 
+With `BUILD_SHARED_LIBS`, `lldb` and the unit tests don't link under ASan
+("non-exported symbol '__asan_report_load1' ... is referenced by DSO"):
+`lldb_prevent_liblldb_symbol_interposition` in `lldb/cmake/modules/AddLLDB.cmake`
+links them with `--exclude-libs,ALL`, which hides the static ASan runtime's
+symbols too. The worktree skips that flag when `LLVM_USE_SANITIZER` is set.
+
 ## Fuzzers (`harnesses/`)
 
 | Fuzzer | What it feeds | Input |
