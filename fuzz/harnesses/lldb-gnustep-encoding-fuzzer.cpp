@@ -15,6 +15,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "Plugins/LanguageRuntime/ObjC/GNUstepObjCRuntime/GNUstepObjCTypeEncodingParser.h"
+#include "Plugins/ExpressionParser/Clang/ClangUtil.h"
 #include "Plugins/TypeSystem/Clang/TypeSystemClang.h"
 #include "lldb/Host/FileSystem.h"
 #include "lldb/Host/HostInfo.h"
@@ -41,7 +42,8 @@ struct Model {
   std::unique_ptr<GNUstepObjCTypeEncodingParser> parser;
   unsigned uses = 0;
 };
-Model g_models[g_num_models];
+// Never destroyed, so that no AST outlives LLDB's statics at exit.
+Model *const g_models = new Model[g_num_models];
 
 // Every realized type lives in the AST, so start a fresh one now and then to
 // keep memory bounded across a long run.
@@ -79,11 +81,16 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
   CompilerType type = model.parser->RealizeType(
       *model.ast_sp, encoding.c_str(), for_expression);
   if (type) {
-    // Lay the type out, as printing a value of it would.
-    if (llvm::Expected<uint64_t> byte_size = type.GetByteSize(nullptr))
-      (void)*byte_size;
-    else
-      llvm::consumeError(byte_size.takeError());
+    // Lay the type out, as printing a value of it would. For expressions,
+    // `?` realizes to clang's UnknownAny placeholder, as in Apple's parser:
+    // it only goes into method declarations for Sema, which makes the user
+    // cast it, and clang can't lay it out. Nothing in LLDB tries to.
+    if (!ClangUtil::GetQualType(type)->isPlaceholderType()) {
+      if (llvm::Expected<uint64_t> byte_size = type.GetByteSize(nullptr))
+        (void)*byte_size;
+      else
+        llvm::consumeError(byte_size.takeError());
+    }
     (void)type.GetTypeName();
     (void)type.GetNumFields();
   }

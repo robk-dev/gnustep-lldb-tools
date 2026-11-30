@@ -91,11 +91,13 @@ struct Model {
   ProcessSP process_sp;
 };
 
-// LP64, LLP64, ILP32 and big-endian ILP32, as in the unit tests.
-Model g_models[] = {{"x86_64-pc-linux", {}, {}, {}},
-                    {"x86_64-pc-windows-msvc", {}, {}, {}},
-                    {"i386-pc-linux", {}, {}, {}},
-                    {"powerpc-unknown-linux-gnu", {}, {}, {}}};
+// LP64, LLP64, ILP32 and big-endian ILP32, as in the unit tests. Never
+// destroyed: a Debugger destroyed by a static destructor at exit calls into
+// LLDB statics that are already gone (the no-op telemetry manager).
+Model *const g_models = new Model[4]{{"x86_64-pc-linux", {}, {}, {}},
+                                     {"x86_64-pc-windows-msvc", {}, {}, {}},
+                                     {"i386-pc-linux", {}, {}, {}},
+                                     {"powerpc-unknown-linux-gnu", {}, {}, {}}};
 
 Model &GetModel(size_t index) {
   Model &model = g_models[index];
