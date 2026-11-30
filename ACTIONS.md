@@ -138,7 +138,12 @@ recommends. Descriptions and reviewer guides:
    same one-line fix as the series' GNUstep recognizer, whose Shell test
    crashed without it. The new API test only runs on macOS, and upstream's
    macOS premerge skips LLDB's tests, so it runs on the fork's macOS
-   workflow (`ci/macos-validation`): results pending.
+   workflow (`ci/macos-validation`). **Confirmed on macOS 15** (run
+   46333751070): without the fix LLDB crashes at `frame variable`, in
+   `ValueObject::Dump` on the empty value; with it the test passes, and
+   `lang/objc` plus `data-formatter-objc` give 101 passed, 0 failed. The
+   first two runs found three mistakes in the new test (now fixed; branch
+   `190e972fdb8c`), listed in the draft's guide.
 3. **`upstream-fix/class-table-dump-copy`**: `language objc class-table dump`
    iterates over a copy of the ISA map. **No upstream reproducer:** Apple's
    descriptors don't add to the map, so this is NFC there, and upstream's
