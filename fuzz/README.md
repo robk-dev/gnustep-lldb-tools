@@ -31,7 +31,9 @@ to be preloaded into it to load liblldb. Preloading it everywhere breaks
 the sanitized executables Python starts (lldb-server, clang: "linked
 against incompatible ASan runtimes"). `asan-python/sitecustomize.py`, put
 on `PYTHONPATH` with `ASAN_PY_RUNTIME` naming the runtime, preloads it into
-each Python process and nothing else.
+each Python process and nothing else. `lldb-dotest` doesn't pass the GNUstep
+prefixes, as lit does, and without them dotest skips every `objc-gnustep`
+test, so `run_all.sh` reads them from the build's `CMakeCache.txt`.
 
 With `BUILD_SHARED_LIBS`, `lldb` and the unit tests don't link under ASan
 ("non-exported symbol '__asan_report_load1' ... is referenced by DSO"):
@@ -76,7 +78,9 @@ names from the core (see below):
 
 `core_mutate.py --lldb <lldb> --exe hostile --core <core> --out <dir>`
 mutates its writable segments (bit flips, swapped pointers, extreme values)
-and runs LLDB on each mutant, grouping crashes and hangs by stack.
+and runs LLDB on each mutant, grouping crashes and hangs by stack. Each mutant
+depends only on `--seed` and its index, so `--start N` resumes a run, and
+`--count`/`--start` together reproduce one mutant.
 
 **Known limit:** with the kernel's default `coredump_filter`, a Linux core
 has no read-only file-backed data, so the class names in gnustep-base's

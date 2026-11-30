@@ -100,9 +100,10 @@ def run(args, index, data):
         if BAD.search(output) or proc.returncode < 0 or proc.returncode >= 128:
             verdict = "crash"
     except subprocess.TimeoutExpired as e:
-        output, verdict = (e.stdout or "") + (e.stderr or ""), "hang"
-        if isinstance(output, bytes):
-            output = output.decode(errors="replace")
+        # On a timeout these are bytes, even with text=True.
+        output = "".join(s.decode(errors="replace") if isinstance(s, bytes)
+                         else s for s in (e.stdout or "", e.stderr or ""))
+        verdict = "hang"
     if verdict:
         frames = [f for f in FRAME.findall(output)
                   if not f.startswith(("__asan", "__sanitizer", "__ubsan",
@@ -124,6 +125,9 @@ def main():
     parser.add_argument("--core", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--count", type=int, default=1000)
+    parser.add_argument("--start", type=int, default=0,
+                        help="first mutant to run; each one depends only on "
+                        "--seed and its index")
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--jobs", type=int, default=2)
     parser.add_argument("--timeout", type=int, default=60)
@@ -137,7 +141,7 @@ def main():
     findings = collections.defaultdict(list)
     with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
         futures = []
-        for index in range(args.count):
+        for index in range(args.start, args.count):
             rng = random.Random(args.seed * 1000003 + index)
             data = bytearray(original)
             mutate(data, order, segments, rng)
@@ -157,7 +161,7 @@ def main():
             if key:
                 findings[key].append(i)
                 print(f"mutant {i}: {key}", flush=True)
-    print(f"\n{args.count} mutants, {len(findings)} distinct findings")
+    print(f"\n{args.count - args.start} mutants, {len(findings)} distinct findings")
     for key, indices in sorted(findings.items()):
         print(f"{len(indices):5}  {key}  (e.g. mutant {indices[0]})")
     return 1 if findings else 0

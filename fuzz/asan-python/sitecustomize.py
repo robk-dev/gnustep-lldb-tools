@@ -8,6 +8,7 @@ _rt = os.environ.get("ASAN_PY_RUNTIME")
 if _rt:
     if os.environ.get("LD_PRELOAD") == _rt:
         del os.environ["LD_PRELOAD"]
-    elif "libclang_rt.asan" not in open("/proc/self/maps").read():
+    elif (sys.orig_argv  # empty in Python embedded in lldb, already sanitized
+          and "libclang_rt.asan" not in open("/proc/self/maps").read()):
         env = dict(os.environ, LD_PRELOAD=_rt)
         os.execve(sys.executable, sys.orig_argv, env)

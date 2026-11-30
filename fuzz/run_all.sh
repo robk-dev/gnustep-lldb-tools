@@ -79,11 +79,17 @@ $NICE "$B/bin/llvm-lit" -v -j "$JOBS" --filter=objc-gnustep \
 lit_summary "$L/lit-gnustep-shell.log"
 
 step "GNUstep API tests (ASan preloaded into Python only)"
+# lldb-dotest doesn't pass the GNUstep prefixes (lit does), and without them
+# dotest skips every objc-gnustep test.
+gnustep_dir=$(cache LLDB_TEST_OBJC_GNUSTEP_DIR)
+gnustep_base_dir=$(cache LLDB_TEST_OBJC_GNUSTEP_BASE_DIR)
 ASAN_PY_RUNTIME=$("$CXX" -print-file-name=libclang_rt.asan-x86_64.so) \
 PYTHONPATH="$HERE/asan-python" $NICE "$PY" "$B/bin/lldb-dotest" -v \
+  --objc-gnustep-dir "$gnustep_dir" --objc-gnustep-base-dir "$gnustep_base_dir" \
   "$SRC/lldb/test/API/lang/objc-gnustep" > "$L/api-gnustep.log" 2>&1
 echo "exit $?"
-grep -E '^(FAIL|ERROR|UNEXPECTED SUCCESS|PASS|UNSUPPORTED):|^Ran |^(OK|FAILED)|AddressSanitizer|runtime error:' "$L/api-gnustep.log" | sort | uniq -c | sort -rn | head -20
+grep -E '^(FAIL|ERROR|UNEXPECTED SUCCESS|PASS|UNSUPPORTED):' "$L/api-gnustep.log" | awk '{print $1}' | sort | uniq -c
+grep -E '^Ran |^(OK|FAILED)|sitecustomize|AddressSanitizer|runtime error:' "$L/api-gnustep.log" | sort | uniq -c | head -20
 
 step the whole Shell suite
 $NICE "$B/bin/llvm-lit" -sv -j "$JOBS" --timeout=900 \
